@@ -139,14 +139,19 @@ def _listado_origen(
         recientes = Q(**{f"{campo_fecha}__gte": desde})
         ocultos = qs.exclude(recientes).count()
         qs = qs.filter(recientes)
+    filas = list(qs[:LIMITE_LISTADO])
+    con_trabajo = est.refs_con_trabajo_activo()
     contexto = {
-        "filas": list(qs[:LIMITE_LISTADO]),
+        "filas": filas,
         "q": texto,
         "filtra_antiguedad": campo_fecha is not None,
         "todos": todos,
         "ocultos": ocultos,
         "titulo": titulo,
-        "con_trabajo": est.refs_con_trabajo_activo(),
+        "con_trabajo": con_trabajo,
+        "duplicados": (
+            est.posibles_duplicados(filas, con_trabajo) if modelo is PedidoPendiente else {}
+        ),
         "limite": LIMITE_LISTADO,
         "tabla": f"oficina/parciales/{tabla}",
     }
@@ -229,15 +234,18 @@ def cliente_detalle(request, cliente_id):
     trabajos = [
         t for t in est.estado_trabajos() if t.revision.cliente_id == cliente_id and t.activo
     ]
+    pedidos = list(PedidoPendiente.objects.filter(cliente_id=cliente_id))
+    con_trabajo = est.refs_con_trabajo_activo()
     return render(
         request,
         "oficina/cliente.html",
         {
             "cliente": cliente,
-            "pedidos": list(PedidoPendiente.objects.filter(cliente_id=cliente_id)),
+            "pedidos": pedidos,
             "cotizaciones": list(CotizacionSinPedido.objects.filter(cliente_id=cliente_id)),
             "trabajos": trabajos,
-            "con_trabajo": est.refs_con_trabajo_activo(),
+            "con_trabajo": con_trabajo,
+            "duplicados": est.posibles_duplicados(pedidos, con_trabajo),
             "limite": LIMITE_LISTADO,
         },
     )
@@ -402,6 +410,15 @@ def trabajo_nuevo(request):
     if datos.origen_ref and (existente := trabajo_activo_para(datos.origen_ref)):
         messages.info(request, "Ese renglón ya está en la lista de pendientes.")
         return redirect("oficina:trabajo", trabajo_id=existente.trabajo_id)
+
+    if "pedido" in extra:
+        parecido = est.posibles_duplicados([extra["pedido"]], set()).get(datos.origen_ref)
+        if parecido is not None and parecido.revision.pedido_id == datos.pedido_id:
+            # Ya se vinculó a mano: el trabajo (p. ej., de la cotización) tiene este pedido.
+            messages.info(request, "Ese pedido ya está cargado en un trabajo de pendientes.")
+            return redirect("oficina:trabajo", trabajo_id=parecido.trabajo_id)
+        if parecido is not None:
+            extra["posible_duplicado"] = parecido
 
     sugerida = ruta_sugerida(datos.plano) if datos.plano else []
     form, formset = _formularios(request, datos, sugerida or [DatosOperacion()])

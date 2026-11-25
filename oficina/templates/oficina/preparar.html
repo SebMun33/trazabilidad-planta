@@ -7,6 +7,7 @@
 </div>
 {% if pedido %}
 <p class="origen">Desde el pedido <strong>{{ pedido.pedido_id }}</strong>{% if pedido.orden_compra %} (orden de compra {{ pedido.orden_compra }}){% endif %} · pendiente {{ pedido.cantidad_pendiente|floatformat:"-2" }}</p>
+{% if posible_duplicado %}<p class="alerta alerta-warning" role="alert">Ojo: ya hay un trabajo activo de <strong>{{ posible_duplicado.revision.plano }}</strong> para este cliente{% if posible_duplicado.revision.cotizacion_id %}, iniciado desde la cotización {{ posible_duplicado.revision.cotizacion_id }}{% endif %}. <a href="{% url 'oficina:trabajo' posible_duplicado.trabajo_id %}">Ver el trabajo</a> antes de preparar otro; si es la misma pieza, cargá el número de pedido en ese trabajo con «Revisar».</p>{% endif %}
 {% elif cotizacion %}
 <p class="origen">Desde la cotización <strong>{{ cotizacion.cotizacion_id }}</strong> del {{ cotizacion.fecha_cotizacion|date:"d/m/Y" }}. Todavía no hay pedido en FoxPro.
   {% if perms.cuentas.ver_importes and cotizacion.precio_unitario is not None %}<br>Cotizado: $ {{ cotizacion.precio_unitario|floatformat:"2g" }} por pieza{% if cotizacion.importe is not None %} · importe $ {{ cotizacion.importe|floatformat:"2g" }}{% endif %}{% endif %}</p>

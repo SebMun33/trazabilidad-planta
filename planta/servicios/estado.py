@@ -180,3 +180,43 @@ def refs_con_trabajo_activo() -> set[str]:
     )
     ids = {r.trabajo_id: r.origen_ref for r in revisiones}
     return {ids[t.trabajo_id] for t in estado_trabajos(list(ids), solo_activos=True)}
+
+
+def _clave_pieza(cliente_id, plano) -> tuple | None:
+    if cliente_id is None or not plano:
+        return None
+    return (cliente_id, " ".join(str(plano).split()).casefold())
+
+
+def trabajos_sin_pedido_por_pieza() -> dict[tuple, EstadoTrabajo]:
+    """Trabajos activos que no salieron de un pedido, por (cliente, plano).
+
+    Sirve para avisar que un renglón de pedido nuevo puede ser una pieza que ya
+    está en planta (por ejemplo, arrancada desde la cotización antes de que
+    FoxPro tuviera el pedido).
+    """
+    revisiones = ultimas_revisiones().exclude(tipo=TrabajoRevision.Tipo.RETIRO)
+    revisiones = revisiones.exclude(origen=TrabajoRevision.Origen.PEDIDO).exclude(cliente_id=None)
+    ids = [r.trabajo_id for r in revisiones]
+    por_pieza: dict[tuple, EstadoTrabajo] = {}
+    for t in estado_trabajos(ids, solo_activos=True):
+        clave = _clave_pieza(t.revision.cliente_id, t.revision.plano)
+        if clave is not None:
+            por_pieza.setdefault(clave, t)
+    return por_pieza
+
+
+def posibles_duplicados(pedidos, con_trabajo: set[str]) -> dict[str, EstadoTrabajo]:
+    """{pedido_linea_id: trabajo} de los renglones sin trabajo propio que coinciden
+    en cliente y plano con un trabajo activo que no salió de un pedido."""
+    por_pieza = trabajos_sin_pedido_por_pieza()
+    if not por_pieza:
+        return {}
+    resultado = {}
+    for p in pedidos:
+        if p.pk in con_trabajo:
+            continue
+        t = por_pieza.get(_clave_pieza(p.cliente_id, p.plano))
+        if t is not None:
+            resultado[p.pk] = t
+    return resultado

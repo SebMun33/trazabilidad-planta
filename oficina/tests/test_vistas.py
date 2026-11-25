@@ -438,3 +438,60 @@ def test_montos_en_formato_argentino_aunque_el_navegador_pida_otro_idioma(oficin
     for idioma in ("es", "en-US,en;q=0.9"):
         html = oficina.get(reverse("oficina:cotizaciones"), HTTP_ACCEPT_LANGUAGE=idioma)
         assert "$ 93.000,00" in html.content.decode(), idioma
+
+
+# --- posible duplicado: cotización que después llega como pedido ------------------------
+def _trabajo_desde_cotizacion(plano="BJ-100", cliente_id=2):
+    from planta.models import CotizacionSinPedido
+
+    cot = CotizacionSinPedido.objects.get(cotizacion_id=2101, plano=plano)
+    return crear_trabajo(
+        DatosTrabajo(
+            plano=cot.plano,
+            origen=TrabajoRevision.Origen.COTIZACION,
+            origen_ref=cot.pk,
+            cotizacion_id=cot.cotizacion_id,
+            cliente_id=cliente_id,
+            cliente_nombre=cot.cliente,
+        ),
+        [DatosOperacion(maquina_id=102, descripcion="Tornear")],
+        "ofi",
+    )
+
+
+def test_pedido_de_una_pieza_ya_en_planta_avisa(oficina, demo):
+    from planta.models import PedidoPendiente
+
+    rev = _trabajo_desde_cotizacion()
+    pedido = PedidoPendiente.objects.get(pedido_id=2950)  # cliente 2, BJ-100
+    lista = oficina.get(reverse("oficina:pedidos") + "?todos=1").content.decode()
+    assert "¿Ya en planta?" in lista and str(rev.trabajo_id) in lista
+    otro_cliente = PedidoPendiente.objects.get(pedido_id=3001, plano="BJ-100")  # cliente 1
+    preparar = oficina.get(
+        reverse("oficina:trabajo_nuevo") + f"?origen=pedido&ref={pedido.pk}"
+    ).content.decode()
+    assert "ya hay un trabajo activo de <strong>BJ-100</strong>" in preparar
+    preparar_otro = oficina.get(
+        reverse("oficina:trabajo_nuevo") + f"?origen=pedido&ref={otro_cliente.pk}"
+    ).content.decode()
+    assert "ya hay un trabajo activo" not in preparar_otro
+
+
+def test_pedido_cargado_en_el_trabajo_de_la_cotizacion_cuenta_como_en_pendientes(oficina, demo):
+    from planta.models import PedidoPendiente
+    from planta.servicios.trabajos import revisar_trabajo
+
+    rev = _trabajo_desde_cotizacion()
+    op = rev.operaciones.get()
+    revisar_trabajo(
+        rev.trabajo_id,
+        DatosTrabajo(plano="BJ-100", cliente_id=2, pedido_id=2950),
+        [DatosOperacion(maquina_id=102, descripcion="Tornear", operacion_id=op.operacion_id)],
+        "ofi",
+    )
+    pedido = PedidoPendiente.objects.get(pedido_id=2950)
+    lista = oficina.get(reverse("oficina:pedidos") + "?todos=1").content.decode()
+    assert "¿Ya en planta?" not in lista
+    respuesta = oficina.get(reverse("oficina:trabajo_nuevo") + f"?origen=pedido&ref={pedido.pk}")
+    assert respuesta.status_code == 302
+    assert respuesta.url == reverse("oficina:trabajo", args=[rev.trabajo_id])
