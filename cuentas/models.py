@@ -24,3 +24,17 @@ class Permisos(models.Model):
 
     def __str__(self) -> str:
         return "Permisos de la app"
+
+
+class IntentoIngreso(models.Model):
+    """Ingreso fallido, para limitar los intentos (ver `intentos.py`)."""
+
+    nombre = models.CharField(max_length=150)  # normalizado
+    ip = models.CharField(max_length=45)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["nombre", "creado_en"])]
+
+    def __str__(self) -> str:
+        return f"{self.nombre} desde {self.ip}"

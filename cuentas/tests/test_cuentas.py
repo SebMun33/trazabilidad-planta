@@ -2,7 +2,6 @@
 
 import pytest
 from django.contrib.auth.models import Group, User
-from django.core.cache import cache
 from django.db import IntegrityError
 from django.urls import reverse
 
@@ -19,11 +18,6 @@ from cuentas.roles import (
 from planta.models import Operario
 
 pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture(autouse=True)
-def _sin_intentos_previos():
-    cache.clear()
 
 
 def _usuario(nombre, rol, clave="clave-de-prueba-larga"):
@@ -146,6 +140,68 @@ def test_contrasena_incorrecta_y_bloqueo(client):
         reverse("login"), {"nombre": "Ana", "contrasena": "clave-de-prueba-larga"}
     )
     assert bloqueado.status_code == 429
+
+
+def test_los_fallos_de_otra_ip_no_bloquean_detras_del_proxy(client, settings):
+    """En Render todos llegan desde el proxy: la IP real viene en X-Forwarded-For."""
+    settings.IP_DESDE_X_FORWARDED_FOR = True
+    _usuario("Ana", OFICINA_TECNICA)
+    proxy = {"REMOTE_ADDR": "10.0.0.1"}
+    for _ in range(5):
+        client.post(
+            reverse("login"),
+            {"nombre": "ana", "contrasena": "no"},
+            HTTP_X_FORWARDED_FOR="203.0.113.7",
+            **proxy,
+        )
+    atacante = client.post(
+        reverse("login"),
+        {"nombre": "Ana", "contrasena": "clave-de-prueba-larga"},
+        HTTP_X_FORWARDED_FOR="203.0.113.7",
+        **proxy,
+    )
+    assert atacante.status_code == 429
+    ana = client.post(
+        reverse("login"),
+        {"nombre": "Ana", "contrasena": "clave-de-prueba-larga"},
+        HTTP_X_FORWARDED_FOR="200.45.1.2, 10.0.0.9",
+        **proxy,
+    )
+    assert ana.status_code == 302
+
+
+def test_muchos_fallos_desde_muchas_ip_bloquean_el_nombre(client, settings):
+    from cuentas.intentos import MAX_POR_NOMBRE
+
+    settings.IP_DESDE_X_FORWARDED_FOR = True
+    _usuario("Ana", OFICINA_TECNICA)
+    for i in range(MAX_POR_NOMBRE):
+        client.post(
+            reverse("login"),
+            {"nombre": "Ana", "contrasena": "no"},
+            HTTP_X_FORWARDED_FOR=f"198.51.100.{i}",
+        )
+    bloqueada = client.post(
+        reverse("login"),
+        {"nombre": "Ana", "contrasena": "clave-de-prueba-larga"},
+        HTTP_X_FORWARDED_FOR="200.45.1.2",
+    )
+    assert bloqueada.status_code == 429
+
+
+def test_los_intentos_viejos_no_cuentan(client):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from cuentas.models import IntentoIngreso
+
+    _usuario("Ana", OFICINA_TECNICA)
+    for _ in range(5):
+        client.post(reverse("login"), {"nombre": "Ana", "contrasena": "no"})
+    IntentoIngreso.objects.update(creado_en=timezone.now() - timedelta(minutes=16))
+    ok = client.post(reverse("login"), {"nombre": "Ana", "contrasena": "clave-de-prueba-larga"})
+    assert ok.status_code == 302
 
 
 def test_operario_sin_contrasena_no_entra_por_la_web(client):

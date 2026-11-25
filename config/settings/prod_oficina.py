@@ -18,6 +18,8 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Render pone la IP del cliente en X-Forwarded-For (ver cuentas/intentos.py).
+IP_DESDE_X_FORWARDED_FOR = env.bool("IP_DESDE_X_FORWARDED_FOR", default=True)
 SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=True)
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True

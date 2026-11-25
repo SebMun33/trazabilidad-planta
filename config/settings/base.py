@@ -143,6 +143,9 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", default="INFO")},
 }
 
+# Detrás de un proxy (Render), la IP del cliente viene en X-Forwarded-For.
+IP_DESDE_X_FORWARDED_FOR = env.bool("IP_DESDE_X_FORWARDED_FOR", default=False)
+
 # Pedidos más lentos que esto se registran como advertencia (MedicionMiddleware).
 MEDICION_LENTO_SEGUNDOS = env.float("MEDICION_LENTO_SEGUNDOS", default=2.0)
 

@@ -46,8 +46,11 @@ incluye importes.
 si el usuario tiene contraseña, se pide en un segundo paso. Los usuarios sin
 contraseña **no** pueden entrar por la web: registran desde el kiosco, que solo
 responde en la PC de planta. Así, adivinar un nombre desde internet no alcanza
-para registrar avances. Hay un bloqueo de 15 minutos después de 5 intentos
-fallidos. Los nombres son únicos sin contar mayúsculas (índice en la base) ni
+para registrar avances. Los intentos fallidos se guardan en la base
+(`cuentas/intentos.py`): 5 en 15 minutos bloquean ese origen (IP + nombre) y 30
+desde cualquier IP bloquean el nombre. En Render la IP del cliente se toma de
+`X-Forwarded-For`, porque `REMOTE_ADDR` es el proxy: así, quien se equivoca se
+bloquea a sí mismo y no a la persona dueña del nombre. Los nombres son únicos sin contar mayúsculas (índice en la base) ni
 tildes (validación del admin).
 
 **Operario automático.** Un usuario con rol Operario crea (o vincula por nombre)
