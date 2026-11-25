@@ -53,7 +53,8 @@ class BaseNoDisponibleMiddleware:
 class MedicionMiddleware:
     """Mide cada pedido: tiempo total, consultas, tiempo en la base y conexiones nuevas.
 
-    - Agrega el encabezado `Server-Timing` (se ve en las herramientas del navegador).
+    - Agrega el encabezado `Server-Timing` (se ve en las herramientas del navegador),
+      solo para usuarios con sesión: no se le informan tiempos a cualquiera.
     - Escribe una línea en el log; si el pedido supera `MEDICION_LENTO_SEGUNDOS`,
       como advertencia. Sirve para saber si la demora es de la app, de las
       consultas o de abrir la conexión con Neon.
@@ -82,10 +83,12 @@ class MedicionMiddleware:
             respuesta = self.get_response(request)
         total = time.perf_counter() - inicio
 
-        respuesta["Server-Timing"] = (
-            f"total;dur={total * 1000:.0f}, "
-            f'db;dur={datos["base"] * 1000:.0f};desc="{datos["consultas"]} consultas"'
-        )
+        usuario = getattr(request, "user", None)
+        if usuario is not None and usuario.is_authenticated:
+            respuesta["Server-Timing"] = (
+                f"total;dur={total * 1000:.0f}, "
+                f'db;dur={datos["base"] * 1000:.0f};desc="{datos["consultas"]} consultas"'
+            )
         nivel = logging.WARNING if total >= settings.MEDICION_LENTO_SEGUNDOS else logging.INFO
         logger.log(
             nivel,

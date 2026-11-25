@@ -33,3 +33,8 @@ def test_salud_no_se_mide_ni_toca_la_base(client, django_assert_num_queries):
     with django_assert_num_queries(0):
         respuesta = client.get("/salud/")
     assert respuesta.status_code == 200 and "Server-Timing" not in respuesta
+
+
+def test_sin_sesion_no_se_informan_tiempos(client):
+    respuesta = client.get(reverse("login"))
+    assert respuesta.status_code == 200 and "Server-Timing" not in respuesta
