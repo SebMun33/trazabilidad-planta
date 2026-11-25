@@ -136,9 +136,12 @@ def crear_trabajo(
 
 
 def _operaciones_con_eventos(trabajo_id) -> set[uuid.UUID]:
+    """Operaciones con registros vigentes (los anulados no cuentan)."""
+    eventos = Evento.objects.filter(trabajo_id=trabajo_id)
+    anulados = eventos.exclude(anula_evento=None).values("anula_evento_id")
     return set(
-        Evento.objects.filter(trabajo_id=trabajo_id)
-        .exclude(tipo=Evento.Tipo.ANULACION)
+        eventos.exclude(tipo=Evento.Tipo.ANULACION)
+        .exclude(evento_id__in=anulados)
         .values_list("operacion_id", flat=True)
     )
 

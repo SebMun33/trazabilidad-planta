@@ -253,3 +253,29 @@ def test_resumen_del_dia(operario):
     assert e.evento_id in resumen.anulados
     assert [op.operacion.operacion_id for _, op in resumen.abiertas] == [op1.operacion_id]
     assert not resumen.cerrado
+
+
+def test_se_puede_quitar_una_operacion_cuyos_registros_se_anularon(operario):
+    rev = crear_trabajo(
+        DatosTrabajo(plano="X-1"),
+        [DatosOperacion(descripcion="A"), DatosOperacion(descripcion="B")],
+        "ofi",
+    )
+    a, b = list(rev.operaciones.order_by("operacion_nro"))
+    evento = Evento.objects.create(
+        evento_id=uuid.uuid4(),
+        tipo="empezado",
+        trabajo_id=rev.trabajo_id,
+        operacion_id=b.operacion_id,
+        operario_id=operario.operario_id,
+        ocurrido_en=timezone.now(),
+        dispositivo="test",
+    )
+    anular_evento(evento.evento_id, "ofi", "error de carga")
+    nueva = revisar_trabajo(
+        rev.trabajo_id,
+        DatosTrabajo(plano="X-1"),
+        [DatosOperacion(descripcion="A", operacion_id=a.operacion_id)],
+        "ofi",
+    )
+    assert [o.operacion_id for o in nueva.operaciones.all()] == [a.operacion_id]
