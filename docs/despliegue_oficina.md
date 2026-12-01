@@ -86,6 +86,13 @@ GET /oficina/pendientes/ 200 total=0.84s base=0.61s consultas=11 conexion_nueva=
 - Sin línea durante 30–60 s después de un rato sin uso: Render Free durmió el
   servicio (se duerme a los 15 min sin visitas) y está arrancando.
 
+Para que eso no pase en horario de trabajo, el flujo de GitHub Actions
+`.github/workflows/despertar-render.yml` visita `/salud/` cada 10 minutos de
+lunes a sábado, de 7 a 21 h. Si se cambia el nombre del servicio o el dominio,
+hay que actualizar la URL ahí. GitHub desactiva los flujos programados después
+de 60 días sin actividad en el repositorio: se reactivan desde la pestaña
+*Actions*.
+
 Los pedidos de más de `MEDICION_LENTO_SEGUNDOS` (2 s por defecto) salen como
 `WARNING`. El navegador también lo muestra en *Herramientas de desarrollo →
 Red → Tiempos* (encabezado `Server-Timing`).

@@ -1,0 +1,31 @@
+# Mantiene despierta la oficina en Render Free durante el horario de trabajo.
+#
+# Render Free duerme el servicio a los 15 min sin visitas y la primera visita
+# después tarda ~40 s. Este flujo visita /salud/ cada 10 min de lunes a sábado,
+# de 7 a 21 h de Argentina (UTC-3). /salud/ no toca la base: Neon puede
+# suspenderse igual. Fuera de ese horario el servicio se duerme y ahorra horas
+# del plan (750 h/mes).
+#
+# Notas: GitHub puede demorar unos minutos las corridas programadas, y las
+# desactiva si el repositorio pasa 60 días sin actividad (se reactivan desde la
+# pestaña Actions). Se puede correr a mano con «Run workflow».
+name: Despertar Render
+
+on:
+  schedule:
+    - cron: "*/10 10-23 * * 1-6"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  visitar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Visitar /salud/
+        env:
+          URL: https://trazabilidad-planta-oficina.onrender.com/salud/
+        run: |
+          curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 10 \
+            -o /dev/null -w "HTTP %{http_code} en %{time_total}s\n" "$URL"
