@@ -89,9 +89,11 @@ class MedicionMiddleware:
                 f"total;dur={total * 1000:.0f}, "
                 f'db;dur={datos["base"] * 1000:.0f};desc="{datos["consultas"]} consultas"'
             )
-        nivel = logging.WARNING if total >= settings.MEDICION_LENTO_SEGUNDOS else logging.INFO
+        lento = total >= settings.MEDICION_LENTO_SEGUNDOS
+        if not lento and not settings.MEDICION_REGISTRAR_TODO:
+            return respuesta
         logger.log(
-            nivel,
+            logging.WARNING if lento else logging.INFO,
             "%s %s %s total=%.2fs base=%.2fs consultas=%d conexion_nueva=%s",
             request.method,
             request.path,

@@ -38,3 +38,14 @@ def test_salud_no_se_mide_ni_toca_la_base(client, django_assert_num_queries):
 def test_sin_sesion_no_se_informan_tiempos(client):
     respuesta = client.get(reverse("login"))
     assert respuesta.status_code == 200 and "Server-Timing" not in respuesta
+
+
+def test_en_planta_solo_se_registran_los_lentos(client, caplog, settings):
+    settings.MEDICION_REGISTRAR_TODO = False
+    with caplog.at_level(logging.INFO, logger="planta.middleware"):
+        client.get(reverse("login"))
+    assert not [r for r in caplog.records if r.name == "planta.middleware"]
+    settings.MEDICION_LENTO_SEGUNDOS = 0
+    with caplog.at_level(logging.INFO, logger="planta.middleware"):
+        client.get(reverse("login"))
+    assert [r.levelno for r in caplog.records if r.name == "planta.middleware"] == [logging.WARNING]

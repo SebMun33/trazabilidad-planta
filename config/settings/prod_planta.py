@@ -10,6 +10,7 @@ from .prod import *
 # Esta PC solo sirve el kiosco (la oficina vive en la nube).
 ROOT_URLCONF = "config.urls_planta"
 KIOSCO_HABILITADO = True
+MEDICION_REGISTRAR_TODO = env.bool("MEDICION_REGISTRAR_TODO", default=False)
 
 SILENCED_SYSTEM_CHECKS = [
     "security.W004",  # SECURE_HSTS_SECONDS: sin HTTPS en localhost

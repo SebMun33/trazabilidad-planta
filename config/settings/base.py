@@ -148,6 +148,9 @@ IP_DESDE_X_FORWARDED_FOR = env.bool("IP_DESDE_X_FORWARDED_FOR", default=False)
 
 # Pedidos más lentos que esto se registran como advertencia (MedicionMiddleware).
 MEDICION_LENTO_SEGUNDOS = env.float("MEDICION_LENTO_SEGUNDOS", default=2.0)
+# Con False solo se registran los pedidos lentos (en la PC de planta, el
+# indicador del kiosco consulta cada 10 s y llenaría el log).
+MEDICION_REGISTRAR_TODO = env.bool("MEDICION_REGISTRAR_TODO", default=True)
 
 # --- Dominio -----------------------------------------------------------------
 # Identifica qué equipo grabó cada evento (columna `evento.dispositivo`).
